@@ -1,0 +1,79 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usetikzlibrary{calc,arrows.meta}
+\tikzset{
+ cell/.style={draw,rectangle,minimum height=0.55cm,text height=1.7ex,text depth=0.5ex,inner xsep=5pt,font=\small},
+ tname/.style={anchor=east,font=\bfseries\small},
+ fk/.style={-{Latex[length=2.2mm]},thick}
+}
+\begin{document}
+\begin{tikzpicture}
+\node[tname] (users) at (0,0) {users};
+\node[cell,anchor=west] (users-userid) at (0.25,0) {\underline{user\_id}};
+\node[cell,anchor=west] (users-username) at (users-userid.east) {username};
+\node[cell,anchor=west] (users-email) at (users-username.east) {email};
+\node[cell,anchor=west] (users-passwordhash) at (users-email.east) {password\_hash};
+\node[cell,anchor=west] (users-firstname) at (users-passwordhash.east) {first\_name};
+\node[cell,anchor=west] (users-lastname) at (users-firstname.east) {last\_name};
+\node[tname] (enrollments) at (0,-1.9) {enrollments};
+\node[cell,anchor=west] (enrollments-userid) at (0.25,-1.9) {\underline{\textit{user\_id}}};
+\node[cell,anchor=west] (enrollments-courseid) at (enrollments-userid.east) {\underline{\textit{course\_id}}};
+\node[cell,anchor=west] (enrollments-role) at (enrollments-courseid.east) {role};
+\node[cell,anchor=west] (enrollments-enrolledat) at (enrollments-role.east) {enrolled\_at};
+\node[tname] (courses) at (0,-3.8) {courses};
+\node[cell,anchor=west] (courses-courseid) at (0.25,-3.8) {\underline{course\_id}};
+\node[cell,anchor=west] (courses-code) at (courses-courseid.east) {code};
+\node[cell,anchor=west] (courses-title) at (courses-code.east) {title};
+\node[cell,anchor=west] (courses-status) at (courses-title.east) {status};
+\node[cell,anchor=west] (courses-startdate) at (courses-status.east) {start\_date\textsuperscript{*}};
+\node[cell,anchor=west] (courses-enddate) at (courses-startdate.east) {end\_date\textsuperscript{*}};
+\node[tname] (sections) at (0,-5.7) {sections};
+\node[cell,anchor=west] (sections-sectionid) at (0.25,-5.7) {\underline{section\_id}};
+\node[cell,anchor=west] (sections-courseid) at (sections-sectionid.east) {\textit{course\_id}};
+\node[cell,anchor=west] (sections-position) at (sections-courseid.east) {position};
+\node[cell,anchor=west] (sections-title) at (sections-position.east) {title};
+\node[cell,anchor=west] (sections-summary) at (sections-title.east) {summary\textsuperscript{*}};
+\node[tname] (resources) at (0,-7.6) {resources};
+\node[cell,anchor=west] (resources-resourceid) at (0.25,-7.6) {\underline{resource\_id}};
+\node[cell,anchor=west] (resources-sectionid) at (resources-resourceid.east) {\textit{section\_id}};
+\node[cell,anchor=west] (resources-title) at (resources-sectionid.east) {title};
+\node[cell,anchor=west] (resources-type) at (resources-title.east) {type};
+\node[cell,anchor=west] (resources-location) at (resources-type.east) {location};
+\node[tname] (assignments) at (0,-9.5) {assignments};
+\node[cell,anchor=west] (assignments-assignmentid) at (0.25,-9.5) {\underline{assignment\_id}};
+\node[cell,anchor=west] (assignments-courseid) at (assignments-assignmentid.east) {\textit{course\_id}};
+\node[cell,anchor=west] (assignments-title) at (assignments-courseid.east) {title};
+\node[cell,anchor=west] (assignments-dueat) at (assignments-title.east) {due\_at};
+\node[cell,anchor=west] (assignments-maxpoints) at (assignments-dueat.east) {max\_points};
+\node[tname] (submissions) at (0,-11.4) {submissions};
+\node[cell,anchor=west] (submissions-userid) at (0.25,-11.4) {\underline{\textit{user\_id}}};
+\node[cell,anchor=west] (submissions-assignmentid) at (submissions-userid.east) {\underline{\textit{assignment\_id}}};
+\node[cell,anchor=west] (submissions-submittedat) at (submissions-assignmentid.east) {submitted\_at};
+\node[cell,anchor=west] (submissions-grade) at (submissions-submittedat.east) {grade\textsuperscript{*}};
+\node[cell,anchor=west] (submissions-feedback) at (submissions-grade.east) {feedback\textsuperscript{*}};
+\node[cell,anchor=west] (submissions-gradedat) at (submissions-feedback.east) {graded\_at\textsuperscript{*}};
+
+% enrollments.user_id -> users.user_id (up, adjacent)
+\draw[fk] (enrollments-userid.north) -- (enrollments-userid.north |- users-userid.south);
+% enrollments.course_id -> courses.course_id (down, adjacent)
+\draw[fk] (enrollments-courseid.south) -- ++(0,-0.35) -| (courses-courseid.north);
+% sections.course_id -> courses.course_id (up, adjacent)
+\draw[fk] (sections-courseid.north) -- ++(0,0.35) -| ([xshift=4pt]courses-courseid.south);
+% resources.section_id -> sections.section_id (up, adjacent)
+\draw[fk] (resources-sectionid.north) -- ++(0,0.35) -| (sections-sectionid.south);
+% assignments.course_id -> courses.course_id (long, right channel)
+\coordinate (chR) at (8.6,0);
+\draw[fk] (assignments-courseid.north) -- ++(0,0.25) coordinate (a1) -- (chR |- a1)
+      -- (chR |- courses-title.south) ++(0,-0.55) coordinate (a2)
+      (chR |- a1) -- (chR |- a2) -- ([xshift=-4pt]courses-courseid.south |- a2) -- ([xshift=-4pt]courses-courseid.south);
+% submissions.assignment_id -> assignments.assignment_id (up, adjacent)
+\draw[fk] (submissions-assignmentid.north) -- ++(0,0.35) -| (assignments-assignmentid.south);
+% submissions.user_id -> users.user_id (long, left channel)
+\coordinate (chL) at (-2.6,0);
+\draw[fk] (submissions-userid.south) -- ++(0,-0.3) coordinate (b1) -- (chL |- b1)
+      -- (chL |- users-userid.north) ++(0,0.3) coordinate (b2)
+      (chL |- b1) -- (chL |- b2) -- (users-userid.north |- b2) -- (users-userid.north);
+
+\end{tikzpicture}
+\end{document}
