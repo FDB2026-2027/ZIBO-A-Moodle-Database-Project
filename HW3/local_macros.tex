@@ -1,0 +1,56 @@
+% Packages, colours, listing styles and macros used in the report
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.4cm,right=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{unipdred}{RGB}{155,0,20}
+\definecolor{codegray}{RGB}{245,245,245}
+\definecolor{commentgreen}{RGB}{0,110,0}
+\definecolor{keyblue}{RGB}{0,0,160}
+
+\titleformat{\section}{\color{unipdred}\Large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\color{unipdred}\large\bfseries}{\thesubsection}{0.6em}{}
+
+\lstdefinestyle{sql}{
+  language=SQL,
+  morekeywords={REFERENCES,CASCADE,ENUM,TRIGGER,PROCEDURE,SIGNAL,SQLSTATE,
+    DELIMITER,ENGINE,IF,EXISTS,AUTO_INCREMENT,UNSIGNED,CALL,DECLARE,
+    BEGIN,END,COALESCE,NULLIF,CONCAT,ROUND,TIMESTAMPDIFF,NOW,DATE_FORMAT,
+    CHARACTER,COLLATE,USE,VIEW,INDEX,BEFORE,EACH,ROW,FOR,ELSE,THEN,
+    CASE,WHEN,LEFT,JOIN,ON,LIMIT,AVG,COUNT,SUM,MIN,MAX,MESSAGE_TEXT,
+    SMALLINT,DECIMAL,DATETIME,TEXT,CHAR,VARCHAR,INT},
+  sensitive=false
+}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{keyblue}\bfseries,
+  commentstyle=\color{commentgreen},
+  stringstyle=\color{unipdred},
+  backgroundcolor=\color{codegray},
+  frame=single, rulecolor=\color{gray!50},
+  breaklines=true, breakatwhitespace=false,
+  columns=fullflexible, keepspaces=true,
+  showstringspaces=false, tabsize=4,
+  upquote=true, xleftmargin=2pt, xrightmargin=2pt
+}
+
+\newcommand{\attr}[1]{\texttt{#1}}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[#1]}}}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
