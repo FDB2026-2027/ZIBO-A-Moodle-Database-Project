@@ -1,0 +1,85 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usetikzlibrary{shapes.geometric,positioning,calc}
+\tikzset{
+  ent/.style={draw,thick,rectangle,minimum width=2.6cm,minimum height=1.3cm,font=\bfseries\small,fill=white},
+  rel/.style={draw,thick,diamond,aspect=2.2,inner sep=1pt,minimum width=2.3cm,font=\small,fill=white},
+  attr/.style={circle,draw,inner sep=1.6pt,fill=white},
+  ident/.style={circle,draw,inner sep=1.6pt,fill=black},
+  card/.style={font=\scriptsize},
+  lab/.style={font=\scriptsize}
+}
+% attribute on north/south: entity, xshift, length, label, style
+\newcommand{\aN}[5]{\draw ([xshift=#2cm]#1.north) -- ++(0,#3) node[#5,label={[lab]above:#4}]{};}
+\newcommand{\aS}[5]{\draw ([xshift=#2cm]#1.south) -- ++(0,-#3) node[#5,label={[lab]below:#4}]{};}
+\newcommand{\aW}[5]{\draw ([yshift=#2cm]#1.west) -- ++(-#3,0) node[#5,label={[lab]left:#4}]{};}
+\newcommand{\aE}[5]{\draw ([yshift=#2cm]#1.east) -- ++(#3,0) node[#5,label={[lab]right:#4}]{};}
+% attribute of a relationship: node, anchor, dx, dy, label, label position
+\newcommand{\aR}[6]{\draw (#1.#2) -- ++(#3,#4) node[attr,label={[lab]#6:#5}]{};}
+\begin{document}
+\begin{tikzpicture}
+  % entities and relationships
+  \node[ent] (U) at (0,0) {User};
+  \node[rel] (E) at (4.6,0) {Enrollment};
+  \node[ent] (C) at (9.2,0) {Course};
+  \node[rel] (CT) at (13,0) {Contain};
+  \node[ent] (S) at (16.8,0) {Section};
+  \node[rel] (I) at (16.8,-3.6) {Include};
+  \node[ent] (R) at (16.8,-7.2) {Resource};
+  \node[rel] (P) at (9.2,-3.6) {Publish};
+  \node[ent] (A) at (9.2,-7.2) {Assignment};
+  \node[rel] (SB) at (0,-7.2) {Submission};
+
+  % links with cardinalities
+  \draw[thick] (U) -- node[card,above,pos=0.18]{(0,N)} (E) -- node[card,above,pos=0.82]{(0,N)} (C);
+  \draw[thick] (C) -- node[card,above,pos=0.3]{(0,N)} (CT) -- node[card,above,pos=0.8]{(1,1)} (S);
+  \draw[thick] (S) -- node[card,right,pos=0.2]{(0,N)} (I) -- node[card,right,pos=0.8]{(1,1)} (R);
+  \draw[thick] (C) -- node[card,right,pos=0.25]{(0,N)} (P) -- node[card,right,pos=0.8]{(1,1)} (A);
+  \draw[thick] (U) -- node[card,right,pos=0.18]{(0,N)} (SB) -- node[card,above,pos=0.85]{(0,N)} (A);
+
+  % User
+  \aW{U}{0.45}{0.6}{user\_id}{ident}
+  \aW{U}{0.15}{0.6}{username}{attr}
+  \aW{U}{-0.15}{0.6}{email}{attr}
+  \aW{U}{-0.45}{0.6}{password\_hash}{attr}
+  \aN{U}{-0.7}{0.45}{first\_name}{attr}
+  \aN{U}{0.7}{0.95}{last\_name}{attr}
+
+  % Enrollment
+  \aR{E}{north west}{-0.5}{0.5}{role}{above}
+  \aR{E}{north east}{0.5}{0.5}{enrolled\_at}{above}
+
+  % Course
+  \aN{C}{-1.05}{0.45}{course\_id}{ident}
+  \aN{C}{-0.35}{0.95}{code}{attr}
+  \aN{C}{0.35}{0.45}{title}{attr}
+  \aN{C}{1.05}{0.95}{status}{attr}
+  \draw ([xshift=-1.1cm]C.south) -- ++(0,-0.45) node[attr,label={[lab]left:start\_date (0,1)}]{};
+  \draw ([xshift=-0.45cm]C.south) -- ++(0,-1.0) node[attr,label={[lab]left:end\_date (0,1)}]{};
+
+  % Section
+  \aN{S}{-0.9}{0.45}{section\_id}{ident}
+  \aN{S}{0}{0.95}{position}{attr}
+  \aN{S}{0.9}{0.45}{title}{attr}
+  \aE{S}{0}{0.6}{summary (0,1)}{attr}
+
+  % Resource
+  \aE{R}{0.45}{0.6}{resource\_id}{ident}
+  \aE{R}{0.15}{0.6}{title}{attr}
+  \aE{R}{-0.15}{0.6}{type}{attr}
+  \aE{R}{-0.45}{0.6}{location}{attr}
+
+  % Assignment
+  \aE{A}{0.45}{0.6}{assignment\_id}{ident}
+  \aE{A}{0.15}{0.6}{title}{attr}
+  \aE{A}{-0.15}{0.6}{due\_at}{attr}
+  \aE{A}{-0.45}{0.6}{max\_points}{attr}
+
+  % Submission
+  \aR{SB}{south west}{-0.5}{-0.5}{submitted\_at}{below}
+  \aR{SB}{south east}{0.5}{-0.5}{grade (0,1)}{below}
+  \aR{SB}{north west}{-0.5}{0.45}{feedback (0,1)}{left}
+  \aR{SB}{west}{-0.7}{0}{graded\_at (0,1)}{left}
+\end{tikzpicture}
+\end{document}
