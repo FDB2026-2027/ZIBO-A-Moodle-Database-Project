@@ -1,0 +1,64 @@
+\subsection{Data dictionary of the relational schema}
+
+\begin{longtable}{>{\ttfamily\small}p{2.6cm}>{\ttfamily\small}p{3.5cm}>{\raggedright\arraybackslash\small}p{4cm}>{\raggedright\arraybackslash\small}p{3.9cm}}
+\caption{Data dictionary: domains, keys and constraints.}\label{tab:dictionary}\\
+\toprule
+\textrm{\textbf{Attribute}} & \textrm{\textbf{Domain}} & \textbf{Constraints} & \textbf{Description}\\
+\midrule
+\endfirsthead
+\toprule
+\textrm{\textbf{Attribute}} & \textrm{\textbf{Domain}} & \textbf{Constraints} & \textbf{Description}\\
+\midrule
+\endhead
+\multicolumn{4}{l}{\textbf{users}}\\
+user\_id & INT UNSIGNED & PK, auto-increment & identifier of the user\\
+username & VARCHAR(50) & NOT NULL, UNIQUE & name used to log in\\
+email & VARCHAR(128) & NOT NULL, UNIQUE, CHECK format & e-mail address\\
+password\_hash & CHAR(60) & NOT NULL & bcrypt hash of the password\\
+first\_name & VARCHAR(50) & NOT NULL & first name\\
+last\_name & VARCHAR(50) & NOT NULL & last name\\
+\midrule
+\multicolumn{4}{l}{\textbf{courses}}\\
+course\_id & INT UNSIGNED & PK, auto-increment & identifier of the course\\
+code & VARCHAR(20) & NOT NULL, UNIQUE & course code, e.g. FDB-101\\
+title & VARCHAR(200) & NOT NULL & course title\\
+status & ENUM & DRAFT, PUBLISHED, ARCHIVED; default DRAFT & publication status\\
+start\_date & DATE & NULL & first day of lessons\\
+end\_date & DATE & NULL; CHECK start\_date $<$ end\_date & last day of lessons\\
+\midrule
+\multicolumn{4}{l}{\textbf{enrollments}}\\
+user\_id & INT UNSIGNED & PK, FK $\rightarrow$ users & enrolled user\\
+course\_id & INT UNSIGNED & PK, FK $\rightarrow$ courses & course\\
+role & ENUM & STUDENT, TEACHER; NOT NULL & role of the user in the course\\
+enrolled\_at & DATETIME & NOT NULL, default now & date and time of the enrollment\\
+\midrule
+\multicolumn{4}{l}{\textbf{sections}}\\
+section\_id & INT UNSIGNED & PK, auto-increment & identifier of the section\\
+course\_id & INT UNSIGNED & NOT NULL, FK $\rightarrow$ courses & course of the section\\
+position & SMALLINT UNSIGNED & NOT NULL; UNIQUE with course\_id & order in the course page\\
+title & VARCHAR(200) & NOT NULL & section title\\
+summary & TEXT & NULL & short description\\
+\midrule
+\multicolumn{4}{l}{\textbf{resources}}\\
+resource\_id & INT UNSIGNED & PK, auto-increment & identifier of the resource\\
+section\_id & INT UNSIGNED & NOT NULL, FK $\rightarrow$ sections & section where it is published\\
+title & VARCHAR(200) & NOT NULL & resource title\\
+type & ENUM & FILE, LINK, VIDEO; NOT NULL & kind of resource\\
+location & VARCHAR(500) & NOT NULL; CHECK URL for LINK and VIDEO & storage path or URL\\
+\midrule
+\multicolumn{4}{l}{\textbf{assignments}}\\
+assignment\_id & INT UNSIGNED & PK, auto-increment & identifier of the assignment\\
+course\_id & INT UNSIGNED & NOT NULL, FK $\rightarrow$ courses & course of the assignment\\
+title & VARCHAR(200) & NOT NULL; UNIQUE with course\_id & assignment title\\
+due\_at & DATETIME & NOT NULL & deadline\\
+max\_points & DECIMAL(5,2) & NOT NULL, CHECK $>0$ & maximum grade\\
+\midrule
+\multicolumn{4}{l}{\textbf{submissions}}\\
+user\_id & INT UNSIGNED & PK, FK $\rightarrow$ users & student who submitted\\
+assignment\_id & INT UNSIGNED & PK, FK $\rightarrow$ assignments & assignment answered\\
+submitted\_at & DATETIME & NOT NULL & date and time of hand-in\\
+grade & DECIMAL(5,2) & NULL; CHECK $\ge 0$; $\le$ max\_points (trigger) & points given by the teacher\\
+feedback & TEXT & NULL & teacher comment\\
+graded\_at & DATETIME & NULL; present iff grade present; $\ge$ submitted\_at & grading date and time\\
+\bottomrule
+\end{longtable}
