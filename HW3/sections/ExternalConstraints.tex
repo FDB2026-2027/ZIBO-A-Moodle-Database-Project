@@ -1,0 +1,32 @@
+\subsection{External constraints}
+
+Table~\ref{tab:constraints} lists the external constraints of the core (taken from the
+fifteen constraints of Homework~2) and shows how each one is enforced.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{7.6cm}>{\raggedright\arraybackslash}p{7.2cm}}
+\caption{External constraints and their implementation.}\label{tab:constraints}\\
+\toprule
+\textbf{Constraint} & \textbf{Implementation}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Constraint} & \textbf{Implementation}\\
+\midrule
+\endhead
+Username, e-mail and course code are unique & \attr{UNIQUE} constraints\\
+A user is enrolled at most once in a course & primary key of \attr{enrollments}\\
+A student submits at most once per assignment & primary key of \attr{submissions}\\
+Only a user enrolled as STUDENT in the course of the assignment can submit (EC1) &
+trigger \attr{trg\_submissions\_bi/bu}\\
+The grade is between 0 and the \attr{max\_points} of the assignment (EC2) &
+\attr{CHECK} ($\ge 0$) and trigger ($\le$ \attr{max\_points})\\
+Grade and grading date are both present or both absent; grading follows submission &
+\attr{CHECK} constraints on \attr{submissions}\\
+Start date of a course precedes its end date & \attr{CHECK} on \attr{courses}\\
+LINK and VIDEO resources have a URL & \attr{CHECK} on \attr{resources}\\
+Two sections of a course cannot have the same position & \attr{UNIQUE}(\attr{course\_id},
+\attr{position})\\
+A published course has at least one teacher & not enforceable with a row-level check;
+verified by the application and by Query~4\\
+\bottomrule
+\end{longtable}
