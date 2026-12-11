@@ -1,0 +1,65 @@
+% ------------------------------------------------------------------
+\section{Physical Schema}\label{sec:physical}
+% ------------------------------------------------------------------
+
+The database is implemented in MySQL~8.0, as required by constraint C1 of Homework~1.
+All scripts were also tested on MariaDB~10.11, which accepts every statement we use.
+The tables use the InnoDB storage engine, which supports transactions and enforces
+foreign keys, and the \attr{utf8mb4} character set, so names in any alphabet can be
+stored.
+
+\paragraph{Data types.} Identifiers are \attr{INT UNSIGNED} (up to about 4 billion rows).
+Closed sets of values (\attr{status}, \attr{role}, \attr{type}) are \attr{ENUM}, so the
+DBMS rejects any other value. Grades and points are \attr{DECIMAL(5,2)}: an exact type,
+unlike \attr{FLOAT}, so averages and totals do not suffer from rounding errors. Dates
+with a time are \attr{DATETIME}, course dates are \attr{DATE}. The bcrypt hash always
+has 60 characters, hence \attr{CHAR(60)}.
+
+\paragraph{Referential actions.} Every foreign key uses \attr{ON DELETE CASCADE}: deleting
+a course removes its sections, resources, assignments, enrollments and submissions, and
+deleting a user removes the user's enrollments and submissions. In production an
+archived course would be kept with status ARCHIVED instead of being deleted.
+
+\paragraph{Indexes.} InnoDB creates an index on every primary key, on every
+\attr{UNIQUE} constraint and on every foreign key. Table~\ref{tab:indexes} lists the
+indexes of the database and the operations that use them.
+
+\begin{longtable}{>{\ttfamily\small}p{5.3cm}>{\ttfamily\small}p{3.3cm}>{\raggedright\arraybackslash\small}p{5.6cm}}
+\caption{Indexes.}\label{tab:indexes}\\
+\toprule
+\textrm{\textbf{Index}} & \textrm{\textbf{Columns}} & \textbf{Origin and use}\\
+\midrule
+\endfirsthead
+\toprule
+\textrm{\textbf{Index}} & \textrm{\textbf{Columns}} & \textbf{Origin and use}\\
+\midrule
+\endhead
+PRIMARY (each table) & primary key & automatic; access by identifier, joins\\
+uq\_users\_username, uq\_users\_email & username; email & automatic (UNIQUE); log-in by
+username or e-mail\\
+uq\_courses\_code & code & automatic (UNIQUE); search of a course by code (JDBC
+program)\\
+uq\_sections\_position & course\_id, position & automatic (UNIQUE); sections of a course
+in order (OP5)\\
+fk\_resources\_section & section\_id & automatic (FK); resources of a section (OP5)\\
+fk\_submissions\_assignment & assignment\_id & automatic (FK); submissions of an
+assignment (Queries 1, 2, 3)\\
+idx\_enrollments\_course\_role & course\_id, role & \textbf{added}: the primary key of
+\attr{enrollments} starts with \attr{user\_id}, so it does not help to find the students
+of a course (Queries 1, 4 and Query 5)\\
+idx\_assignments\_course\_due & course\_id, due\_at & \textbf{added}: assignments of a
+course whose deadline has passed (Queries 1, 5); it also serves the foreign key on
+\attr{course\_id}\\
+\bottomrule
+\end{longtable}
+
+\paragraph{Triggers and view.} The two constraints that involve more than one table
+(EC1 and EC2) are checked by the stored procedure \attr{check\_submission}, called by a
+\attr{BEFORE INSERT} and a \attr{BEFORE UPDATE} trigger on \attr{submissions}; when a
+constraint is violated the procedure raises an error with \attr{SIGNAL SQLSTATE
+'45000'}. The view \attr{v\_final\_grades} implements decision R1.
+
+The complete script (\texttt{sql/01\_schema.sql}) follows. Tables are created in an order
+that respects the foreign keys.
+
+\lstinputlisting[style=sql]{code/sql/01_schema.sql}

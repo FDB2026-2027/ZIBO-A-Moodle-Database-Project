@@ -1,0 +1,72 @@
+% ------------------------------------------------------------------
+\section{JDBC Implementation of the Principal Queries and Visualization}
+% ------------------------------------------------------------------
+
+The Java class \texttt{ZiboQueries} (file \texttt{java/ZiboQueries.java}) connects to the
+database with JDBC and prints the results of Query~1, for the course given on the
+command line, and of Query~4. Query~1 uses a \attr{PreparedStatement}: the course code
+is passed as a parameter and never concatenated to the SQL text, which also protects
+the application from SQL injection. Connection, statements and result sets are opened
+in \emph{try-with-resources} blocks, so they are closed also when an exception occurs.
+The program needs the MySQL Connector/J driver in the class path:
+
+\begin{lstlisting}[language={},basicstyle=\ttfamily\footnotesize]
+javac ZiboQueries.java
+java -cp .:mysql-connector-j-8.4.0.jar ZiboQueries FDB-101
+\end{lstlisting}
+
+\lstinputlisting[language=Java]{code/java/ZiboQueries.java}
+
+Figure~\ref{fig:jdbc} shows the output of the program for course FDB-101. For the test we
+passed the connection parameters on the command line (\attr{-Ddb.url}, \attr{-Ddb.driver},
+\attr{-Ddb.user}), so the same class runs unchanged with MySQL Connector/J or with the
+MariaDB driver. The two students without submission are the same as in
+Figure~\ref{fig:q1jdbc}, and the participants are the same as in Figure~\ref{fig:q4}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/jdbc.png}
+\caption{Output of the JDBC program \texttt{ZiboQueries}.}\label{fig:jdbc}
+\end{figure}
+
+\subsection{Visualization in the web application}
+
+The database is also used by the web application of our project (Vue front-end, Spring
+back-end), which shows the data to the users. Figures~\ref{fig:app-teacher}--\ref{fig:app-dashboard}
+show three pages of the prototype running on our development data (the demo users
+\emph{Assistant One} and \emph{Student One}), which is different from the sample dataset of
+Section~3.
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Course catalog} (Figures~\ref{fig:app-teacher} and \ref{fig:app-student}).
+Each card shows the attributes of \attr{courses} (code, title, status, start and end
+date) and the number of participants, which is the count of the rows of
+\attr{enrollments} of the course, as in Query~4.
+\item \textbf{Enrollment.} The student view has an \emph{Enroll} button: it inserts a row
+in \attr{enrollments} with role STUDENT. A teacher or assistant sees the same catalog
+without the button, because the role is stored per course in the enrollment.
+\item \textbf{Student dashboard} (Figure~\ref{fig:app-dashboard}). The counters of enrolled
+courses, submitted and graded assignments and the average grade are computed for the
+logged user from \attr{enrollments} and \attr{submissions}, in the same way as the view
+\attr{v\_final\_grades} of Query~5. The counters of completed resources and quiz attempts
+come from the earlier, larger design of the prototype and are outside the core of
+Homework~3.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/app_courses_teacher.png}
+\caption{Course catalog seen by a teacher (assistant) account.}\label{fig:app-teacher}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/app_courses_student.png}
+\caption{Course catalog seen by a student account, with the Enroll button.}\label{fig:app-student}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/app_dashboard_student.png}
+\caption{Dashboard of a student.}\label{fig:app-dashboard}
+\end{figure}
