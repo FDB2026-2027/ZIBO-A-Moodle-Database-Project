@@ -1,0 +1,213 @@
+% ------------------------------------------------------------------
+\section{Variations to the Relational Schema}
+% ------------------------------------------------------------------
+
+The evaluation of Homework~2 pointed out four problems: the database covered too
+large a part of Moodle, the ER diagram and the relational schema described
+different sets of relations (the many-to-many enrollment between users and courses
+was lost in the mapping, and submissions and grades had no relation at all), the
+entities carried identifiers of other entities as attributes, and the redundancy
+analysis, the choice of the principal identifiers and the load analysis were missing.
+Before building the physical schema we therefore revised the design. This section
+reports every variation, completes the steps missing in Homework~2 and gives the
+relational schema that is implemented in Section~\ref{sec:physical}.
+
+\subsection{Reduced scope}
+
+The database now covers only the core of Moodle: \textbf{users}, \textbf{courses},
+\textbf{enrollments} with the role of the user in the course, \textbf{sections},
+\textbf{resources}, \textbf{assignments}, and \textbf{submissions} with their
+grades. Table~\ref{tab:variations} lists the changes with respect to Homework~2.
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{10.6cm}}
+\caption{Variations with respect to Homework 2.}\label{tab:variations}\\
+\toprule
+\textbf{Element of HW2} & \textbf{Variation in HW3 and reason}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Element of HW2} & \textbf{Variation in HW3 and reason}\\
+\midrule
+\endhead
+Role, Has Role (User\_Role) & Removed. In Moodle the role depends on the course: the
+same person can teach one course and attend another. The role is now the attribute
+\attr{role} (STUDENT, TEACHER) of the enrollment.\\
+Course.\attr{teacher\_id} & Removed. In the HW2 relational schema users were linked
+directly to courses and the many-to-many enrollment was ignored. Now the teachers of a
+course are the users enrolled with role TEACHER, so a course can have more than one
+teacher (Figure~\ref{fig:q4}).\\
+Enrollment & Translated as the relation \attr{enrollments(user\_id, course\_id, role,
+enrolled\_at)} with composite primary key; the surrogate \attr{id} is removed.\\
+Submission & Added to the relational schema (it had no counterpart in HW2). A missing
+submission is the absence of a row; the grade is an attribute of the submission.\\
+Grade (gradebook) & Removed as an entity: the grade of an assignment is stored once, in
+the submission. The final grade of a course is computed by the view
+\attr{v\_final\_grades} (redundancy analysis, Section~\ref{sec:redundancy}).\\
+File, Attach, Upload, Store In & Removed. A resource stores its \attr{type} (FILE, LINK,
+VIDEO) and its \attr{location} (path or URL).\\
+Resource.\attr{course\_id} & Removed: the course is derived from the section, so storing
+it again could create inconsistent data.\\
+Assignment.\attr{section\_id} & Removed: an assignment belongs to exactly one course
+(relationship Publish); keeping both course and section was a repetition.\\
+Quiz, Question, Quiz Attempt, Answer & Removed (outside the core).\\
+Discussion Topic/Post, Notification, Audit Log, Refresh Token & Removed (outside the core;
+Audit Log was also not connected to the rest of the diagram).\\
+UUID identifiers \attr{BINARY(16)} & Replaced by \attr{INT UNSIGNED AUTO\_INCREMENT}
+surrogate keys (Section~\ref{sec:identifiers}).\\
+\attr{password} & Renamed \attr{password\_hash}: only a bcrypt hash is stored.\\
+ER notation & No identifier of another entity appears as an attribute; every cardinality
+is a (min, max) pair; every entity is connected.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Revised Entity-Relationship schema}
+
+Figure~\ref{fig:er} (on a landscape page, for readability) shows the revised ER schema. It contains five entities and five
+relationships, and it describes exactly the same relations as the relational schema
+of Figure~\ref{fig:relational}: each entity becomes a relation, the two many-to-many
+relationships Enrollment and Submission become the relations \attr{enrollments} and
+\attr{submissions}, and the three one-to-many relationships Contain, Include and
+Publish become foreign keys. Filled circles are identifiers; attributes marked (0,1)
+are optional.
+
+\begin{sidewaysfigure}
+\centering
+\includegraphics[width=\textheight]{figures/er.pdf}
+\caption{Revised Entity-Relationship schema.}
+\label{fig:er}
+\end{sidewaysfigure}
+
+The schema reads as follows. A \emph{user} can be enrolled in any number of
+\emph{courses}, and a course can have any number of participants; each
+\emph{enrollment} states the role of the user in that course and the date of the
+enrollment. A course contains zero or more \emph{sections}, each section belonging
+to exactly one course, and a section includes zero or more \emph{resources}. A course
+publishes zero or more \emph{assignments}. A user can hand in a \emph{submission} for
+an assignment; the submission records when it was handed in and, once the teacher
+has graded it, the grade, the feedback and the grading date.
+
+\subsection{Choice of the principal identifiers}\label{sec:identifiers}
+
+\begin{itemize}[leftmargin=*]
+\item \attr{users}, \attr{courses}, \attr{sections}, \attr{resources},
+\attr{assignments}: surrogate key of type \attr{INT UNSIGNED AUTO\_INCREMENT}. The
+natural keys can change over time (a user can change username or e-mail, a course code
+can be renamed in a new edition) and they are strings referenced by many foreign keys.
+A 4-byte integer gives smaller indexes than the 16-byte UUIDs of Homework~2, and the
+data stays readable; the database runs on a single server, so we do not need the
+global uniqueness of UUIDs. The natural keys remain unique through \attr{UNIQUE}
+constraints: \attr{username}, \attr{email}, \attr{code}, (\attr{course\_id},
+\attr{position}) for sections and (\attr{course\_id}, \attr{title}) for assignments.
+\item \attr{enrollments}: primary key (\attr{user\_id}, \attr{course\_id}). The key
+itself states that a user is enrolled at most once in the same course, so no extra
+\attr{UNIQUE} constraint or surrogate column is needed.
+\item \attr{submissions}: primary key (\attr{user\_id}, \attr{assignment\_id}). It
+states that a student hands in at most one submission per assignment.
+\end{itemize}
+
+\subsection{Analysis of the database load}
+
+Table~\ref{tab:volumes} estimates the volume of data for a medium-sized department
+using the platform; Table~\ref{tab:operations} lists the most frequent operations.
+
+\begin{table}[H]
+\centering
+\caption{Table of volumes.}\label{tab:volumes}
+\begin{tabular}{llrl}
+\toprule
+\textbf{Concept} & \textbf{Type} & \textbf{Volume} & \textbf{Reasoning}\\
+\midrule
+User        & E & 3\,000   & students and teachers of the department\\
+Course      & E & 100      & courses offered in one year\\
+Enrollment  & R & 15\,000  & about 150 participants per course\\
+Section     & E & 1\,000   & about 10 per course\\
+Resource    & E & 6\,000   & about 6 per section\\
+Assignment  & E & 800      & about 8 per course\\
+Submission  & R & 100\,000 & about 125 per assignment\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Table of operations.}\label{tab:operations}
+\begin{tabular}{lp{8.6cm}lr}
+\toprule
+\textbf{Op.} & \textbf{Description} & \textbf{Type} & \textbf{Frequency}\\
+\midrule
+OP1 & A student hands in a submission & I & 1\,000/day\\
+OP2 & A teacher grades a submission & I & 1\,000/day\\
+OP3 & A student or teacher reads the final grade of a student in a course & I & 600/day\\
+OP4 & A teacher lists missing and late submissions of a course & B & 50/day\\
+OP5 & A user opens a course page (sections and resources) & I & 20\,000/day\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Redundancy analysis}\label{sec:redundancy}
+
+Following the course method, accesses are weighted with $R=1$ for a read and $W=2$ for
+a write.
+
+\paragraph{R1 -- Final grade of a student in a course.} The final grade could be stored
+as an attribute \attr{final\_grade} of \attr{enrollments}, or computed from the
+submissions when it is needed. A course has on average 8 assignments.
+
+\begin{table}[H]
+\centering
+\caption{Cost of OP1, OP2 and OP3 with and without the redundant attribute.}\label{tab:r1}
+\begin{tabular}{lp{6.6cm}rr}
+\toprule
+\textbf{Op.} & \textbf{Accesses} & \textbf{Cost} & \textbf{Daily cost}\\
+\midrule
+\multicolumn{4}{l}{\emph{With \attr{final\_grade} stored}}\\
+OP1 & 1W submission + 8R assignments + 8R submissions + 1W enrollment & 20 & 20\,000\\
+OP2 & 1W submission + 8R assignments + 8R submissions + 1W enrollment & 20 & 20\,000\\
+OP3 & 1R enrollment & 1 & 600\\
+    & \textbf{Total} & & \textbf{40\,600}\\
+\midrule
+\multicolumn{4}{l}{\emph{Without \attr{final\_grade} (computed)}}\\
+OP1 & 1W submission & 2 & 2\,000\\
+OP2 & 1W submission & 2 & 2\,000\\
+OP3 & 1R enrollment + 8R assignments + 8R submissions & 17 & 10\,200\\
+    & \textbf{Total} & & \textbf{14\,200}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Computing the grade costs about one third of keeping it stored, because submissions and
+grading are more frequent than reading the final grade. There is also a consistency
+argument: the final grade changes when a deadline passes (a missing submission starts
+counting as zero) without any write on the database, so a stored value would become
+wrong unless a scheduled job recomputed it. \textbf{Decision: the final grade is not
+stored}; it is computed by the view \attr{v\_final\_grades} (Query~5).
+
+\paragraph{R2 -- Lateness of a submission.} A flag \attr{is\_late} (present in the HW2
+dictionary) is derived from \attr{submitted\_at} $>$ \attr{due\_at}. Reading it saves
+one access to the assignment, but every query that uses lateness (OP4) already joins
+the assignment to show its title. If a teacher extends a deadline, about 125 submissions
+would have to be rewritten (cost 250). \textbf{Decision: \attr{is\_late} is not stored}
+and is computed in the queries (Query~2).
+
+\paragraph{R3 -- Course of a resource and of an assignment.} In Homework~2 a resource
+stored both its section and its course, and an assignment both its course and its
+section. The course of a resource is reachable through its section with one more read
+in OP5, but the copy could disagree with the section. \textbf{Decision: removed}; a
+resource references only its section and an assignment only its course.
+
+\subsection{Relational schema}
+
+Figure~\ref{fig:relational} shows the relational schema. Primary keys are underlined,
+foreign keys are in italics, and an arrow goes from each foreign key to the key it
+references; attributes marked with * accept NULL.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/rel.pdf}
+\caption{Relational schema.}
+\label{fig:relational}
+\end{figure}
+
+\input{sections/DataDictionary}
+
+\input{sections/ExternalConstraints}
