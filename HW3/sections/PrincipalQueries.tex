@@ -1,0 +1,172 @@
+% ------------------------------------------------------------------
+\section{Principal Queries}\label{sec:queries}
+% ------------------------------------------------------------------
+
+This section reports the principal queries (file \texttt{sql/03\_queries.sql}):
+
+\begin{enumerate}[leftmargin=*]
+\item the students who did not submit an assignment whose deadline has passed;
+\item the late submissions per course;
+\item the average grade per assignment;
+\item the participants per course and role;
+\item the final grade of the students of a course.
+\end{enumerate}
+
+The queries use \attr{NOW()}; the results below were obtained on 8 December 2026 with the
+command-line client of the DBMS (the screenshots show the MariaDB~10.11 client on which we
+tested the scripts; MySQL~8.0 prints the same tables).
+
+\subsection{Query 1 -- Students who did not submit an assignment}
+
+For every assignment whose deadline has passed, the query returns the students enrolled
+in the course for which no submission exists. The condition is written with
+\attr{NOT EXISTS}: the subquery is correlated to the assignment and to the student of
+the outer query. The open assignment (Final Project Proposal) is excluded by the
+condition on \attr{due\_at}, and teachers are excluded by the condition on the role.
+
+\begin{lstlisting}[style=sql]
+SELECT c.code                                  AS course,
+       a.title                                 AS assignment,
+       a.due_at,
+       CONCAT(u.first_name, ' ', u.last_name)  AS student,
+       u.email
+FROM assignments a
+JOIN courses c      ON c.course_id = a.course_id
+JOIN enrollments e  ON e.course_id = a.course_id
+                   AND e.role = 'STUDENT'
+JOIN users u        ON u.user_id = e.user_id
+WHERE a.due_at < NOW()
+  AND NOT EXISTS (SELECT 1
+                  FROM submissions s
+                  WHERE s.assignment_id = a.assignment_id
+                    AND s.user_id = e.user_id)
+ORDER BY c.code, a.due_at, student;
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/q1.png}
+\caption{Results of Query 1.}\label{fig:q1jdbc}
+\end{figure}
+
+\subsection{Query 2 -- Late submissions per course}
+
+A submission is late when \attr{submitted\_at} $>$ \attr{due\_at} (decision R2). The
+outer joins keep every published course, also when it has no late submission
+(LIT-105).
+
+\begin{lstlisting}[style=sql]
+SELECT c.code                                           AS course,
+       c.title,
+       COUNT(s.user_id)                                 AS submissions,
+       COUNT(CASE WHEN s.submitted_at > a.due_at THEN 1 END) AS late,
+       ROUND(100 * COUNT(CASE WHEN s.submitted_at > a.due_at THEN 1 END)
+             / NULLIF(COUNT(s.user_id), 0), 1)          AS late_pct
+FROM courses c
+LEFT JOIN assignments a ON a.course_id = c.course_id
+LEFT JOIN submissions s ON s.assignment_id = a.assignment_id
+WHERE c.status = 'PUBLISHED'
+GROUP BY c.course_id, c.code, c.title
+ORDER BY late DESC, c.code;
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{screenshots/q2.png}
+\caption{Results of Query 2.}
+\end{figure}
+
+The second version lists each late submission with its delay in hours.
+
+\begin{lstlisting}[style=sql]
+SELECT c.code AS course, a.title AS assignment,
+       CONCAT(u.first_name, ' ', u.last_name)  AS student,
+       s.submitted_at, a.due_at,
+       TIMESTAMPDIFF(HOUR, a.due_at, s.submitted_at) AS hours_late
+FROM submissions s
+JOIN assignments a ON a.assignment_id = s.assignment_id
+JOIN courses c     ON c.course_id = a.course_id
+JOIN users u       ON u.user_id = s.user_id
+WHERE s.submitted_at > a.due_at
+ORDER BY c.code, a.due_at, hours_late DESC;
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/q2b.png}
+\caption{Results of Query 2b.}
+\end{figure}
+
+\subsection{Query 3 -- Average grade per assignment}
+
+\attr{AVG}, \attr{MIN} and \attr{MAX} ignore NULL values, so submissions not yet graded
+do not lower the average. The percentage makes assignments with different maximum
+points comparable; the open assignment appears with no grade thanks to the outer join.
+
+\begin{lstlisting}[style=sql]
+SELECT c.code                         AS course,
+       a.title                        AS assignment,
+       a.max_points,
+       COUNT(s.grade)                 AS graded,
+       ROUND(AVG(s.grade), 2)         AS avg_grade,
+       ROUND(100 * AVG(s.grade) / a.max_points, 1) AS avg_pct,
+       MIN(s.grade)                   AS min_grade,
+       MAX(s.grade)                   AS max_grade
+FROM assignments a
+JOIN courses c          ON c.course_id = a.course_id
+LEFT JOIN submissions s ON s.assignment_id = a.assignment_id
+GROUP BY a.assignment_id, c.code, a.title, a.max_points
+ORDER BY c.code, a.assignment_id;
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/q3.png}
+\caption{Results of Query 3.}
+\end{figure}
+
+\subsection{Query 4 -- Participants per course and role}
+
+The query counts teachers and students of each course with conditional aggregation.
+Because the role is an attribute of the enrollment, FDB-101 shows two teachers, and
+the draft course CAL-104 is kept by the outer join with zero students.
+
+\begin{lstlisting}[style=sql]
+SELECT c.code                                        AS course,
+       c.title,
+       c.status,
+       COUNT(CASE WHEN e.role = 'TEACHER' THEN 1 END) AS teachers,
+       COUNT(CASE WHEN e.role = 'STUDENT' THEN 1 END) AS students,
+       COUNT(e.user_id)                               AS participants
+FROM courses c
+LEFT JOIN enrollments e ON e.course_id = c.course_id
+GROUP BY c.course_id, c.code, c.title, c.status
+ORDER BY c.code;
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/q4.png}
+\caption{Results of Query 4.}\label{fig:q4}
+\end{figure}
+
+\subsection{Query 5 -- Final grade of the students of a course}
+
+The query reads the view \attr{v\_final\_grades} defined in the physical schema. Only
+assignments with a past deadline count; a missing submission counts zero points out of
+the maximum; a submission not yet graded is reported as \emph{pending} and left out of
+the percentage.
+
+\begin{lstlisting}[style=sql]
+SELECT course_code, student, graded, missing, pending,
+       points, max_points, percentage
+FROM v_final_grades
+WHERE course_code = 'FDB-101'
+ORDER BY percentage DESC;
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{screenshots/q5.png}
+\caption{Results of Query 5.}
+\end{figure}
